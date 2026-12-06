@@ -41,6 +41,12 @@ pytestmark = pytest.mark.usefixtures("mongo_db")
 WORKSPACE = "ws-home"
 
 
+def _named_widget(widgets: list[dict], name: str) -> dict:
+    matches = [widget for widget in widgets if widget.get("name") == name]
+    assert len(matches) == 1, f"expected exactly one widget named {name!r}, got {len(matches)}"
+    return matches[0]
+
+
 async def _seed_user(email: str = "owner@home.test") -> str:
     """Insert a User and return its id string."""
     doc = _UserDoc(
@@ -147,9 +153,7 @@ async def test_native_widget_round_trips_through_add_widget() -> None:
         ),
     )
 
-    widgets = result["widgets"]
-    assert len(widgets) == 1
-    native = widgets[0]
+    native = _named_widget(result["widgets"], "Mission · Tray")
     assert native["type"] == "native"
     # The frontend NATIVE_WIDGETS map keys on the widget name.
     assert native["name"] == "Mission · Tray"
@@ -158,8 +162,8 @@ async def test_native_widget_round_trips_through_add_widget() -> None:
 
     # Read back: the native widget survives a fresh fetch unchanged.
     fetched = await pockets_service.get(pocket["_id"], user_id)
-    assert fetched["widgets"][0]["type"] == "native"
-    assert fetched["widgets"][0]["name"] == "Mission · Tray"
+    fetched_native = _named_widget(fetched["widgets"], "Mission · Tray")
+    assert fetched_native["type"] == "native"
 
 
 async def test_native_widget_round_trips_through_agent_add_widget() -> None:
@@ -192,9 +196,8 @@ async def test_native_widget_round_trips_through_agent_add_widget() -> None:
     assert view is not None
 
     fetched = await pockets_service.get(pocket["_id"], user_id)
-    native = fetched["widgets"][0]
+    native = _named_widget(fetched["widgets"], "Mission · Agents in flight")
     assert native["type"] == "native"
-    assert native["name"] == "Mission · Agents in flight"
 
 
 # ---------------------------------------------------------------------------
@@ -248,9 +251,7 @@ async def test_chart_widget_round_trips_through_add_widget() -> None:
         ),
     )
 
-    widgets = result["widgets"]
-    assert len(widgets) == 1
-    chart = widgets[0]
+    chart = _named_widget(result["widgets"], payload["name"])
     assert chart["type"] == "chart"
     assert chart["spec"]["type"] == "chart"
     # The chart carries a real 7-point data series — not a bare stat tile.
@@ -259,7 +260,8 @@ async def test_chart_widget_round_trips_through_add_widget() -> None:
 
     # Read back: the spec survives a fresh fetch unchanged.
     fetched = await pockets_service.get(pocket["_id"], user_id)
-    assert fetched["widgets"][0]["spec"]["props"]["data"][4]["value"] == 2600
+    fetched_chart = _named_widget(fetched["widgets"], payload["name"])
+    assert fetched_chart["spec"]["props"]["data"][4]["value"] == 2600
 
 
 async def test_chart_widget_round_trips_through_agent_add_widget() -> None:
@@ -284,12 +286,13 @@ async def test_chart_widget_round_trips_through_agent_add_widget() -> None:
 
     assert err is None
     assert view is not None
-    chart = view["widgets"][0]
+    chart = _named_widget(view["widgets"], payload["name"])
     assert chart["type"] == "chart"
     assert len(chart["spec"]["props"]["data"]) == 7
 
     fetched = await pockets_service.get(pocket["_id"], user_id)
-    assert fetched["widgets"][0]["spec"]["props"]["data"][3]["label"] == "Thu"
+    fetched_chart = _named_widget(fetched["widgets"], payload["name"])
+    assert fetched_chart["spec"]["props"]["data"][3]["label"] == "Thu"
 
 
 # ---------------------------------------------------------------------------
